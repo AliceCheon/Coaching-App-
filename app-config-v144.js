@@ -5,8 +5,8 @@
 // fallisce se anche un solo punto resta indietro.
 (function (root) {
   root.BarbellDivaV144Config = Object.freeze({
-    build: "v148.36-manico-nativo",
-    cache: "atlas-app-v14836-manico-nativo",
+    build: "v148.37-frase-avvio",
+    cache: "atlas-app-v14837-frase-avvio",
     backupAutomaticLimit: 5,
     legacyModulesRemoved: ["nutrizione", "workout-pro"],
     // App Check: incolla qui la site key reCAPTCHA registrata in

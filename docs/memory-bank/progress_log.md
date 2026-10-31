@@ -690,3 +690,11 @@ native": ora l'app E' nativa). Quindi il pallino web non serve piu', terza e def
 - Suite: 264 test, 0 fail, 9 skipped. APK INVARIATO (1.3.1, versionCode 17): niente
   reinstallazione, il telefono si aggiorna da solo al riavvio dell'app (cache SW bumped).
 - PUSH IN ATTESA del si' di Alice.
+
+## v148.37-frase-avvio (31 ottobre 2026, ore ~02:15)
+
+- **Cosa**: Diva Bot saluta all'avvio con una frase motivazionale: la bolla della Diva flottante parte con una frase presa dalle DIVA_QUOTES (le 20 frasi vere di Barbell Diva) e la lascia al primo movimento (cambio schermata o apertura del pannello). Vuole da Alice: frase all'avvio sia nell'app PC sia nell'APK telefono (l'APK la vede via Pages al primo avvio dopo il push).
+- **Toccati**: src/app-main.js (4 punti: branch di lettura in globalDivaMessage, init del flag accanto ai default dei fumetti, spegnimento nel router schermate, spegnimento nell'apertura pannello) + tests/v14837-frase-avvio.test.mjs (3 guardie).
+- **Test**: suite completa 267 test, 258 pass, 0 fail, 9 skipped. version-single-source OK dopo bump a sorgente unico (build v148.37-frase-avvio).
+- **Blocchi**: push in attesa del "sì" di Alice. Prossimi: push su main (aggiorna Pages, quindi anche l'APK all'avvio), poi eventuale frase anche nello schermo di benvenuto nativo se Alice la vorra' separata.
+

@@ -1438,6 +1438,7 @@ const INTENSITA_OD_BUILD = "2026-10-09-riparazione-contenuto-workbook";
     state.ui.workoutMascotYPct = Number.isFinite(Number(state.ui.workoutMascotYPct)) ? clamp(Number(state.ui.workoutMascotYPct), 0, 1) : 0;
     if (!["silent", "balanced", "diva"].includes(state.ui.divaBotPersonality)) state.ui.divaBotPersonality = "balanced";
     state.ui.divaBotBubbles = state.ui.divaBotBubbles !== false;
+    state.ui.divaStartupQuote = state.ui.divaBotBubbles !== false ? OPENING_QUOTE : null;
     state.ui.divaBotCelebrations = state.ui.divaBotCelebrations !== false;
     state.ui.divaBotSounds = state.ui.divaBotSounds === true;
     if (!["full","reduced","off"].includes(state.ui.animationMode)) state.ui.animationMode = "full";
@@ -7734,6 +7735,7 @@ function sanitizeForFirestore(value) {
         if (screen === "coach") state.coach.studio = window.BarbellDivaCoachStudio.normalizeStudio({ ...state.coach.studio, route:"programs" });
         saveState();
       }
+      if (state.ui) state.ui.divaStartupQuote = null;
       activeScreen = screen;
       const bottomMap = { dashboard: "home", training: "workout", progress: "progress", logbook: "logbook", volume: "volume", quiz: "quiz", coach: "coach" };
       activeBottom = bottomMap[screen] || "home";
@@ -8478,6 +8480,7 @@ function sanitizeForFirestore(value) {
     }
 
     function globalDivaMessage(personality = globalDivaPersonality()) {
+      if (state.ui?.divaStartupQuote) return state.ui.divaStartupQuote;
       const screenMessages = {
         dashboard:"Eccomi Alice 💕 Ti tengo compagnia mentre organizzi la giornata.",
         training:"Sono qui! Una serie alla volta e zero fretta sulla tecnica.",
@@ -13402,7 +13405,7 @@ function sanitizeForFirestore(value) {
           showToast(state.ui.globalDivaVisible?"Diva Bot è tornata 💕":"Diva Bot nascosta. Puoi richiamarla dal menu.");
         });
       });
-      document.querySelector("[data-global-diva-open]")?.addEventListener("click",(event)=>{if(event.currentTarget.dataset.divaJustDragged)return;state.ui=state.ui||{};state.ui.globalDivaPanelOpen=!state.ui.globalDivaPanelOpen;render();});
+      document.querySelector("[data-global-diva-open]")?.addEventListener("click",(event)=>{if(event.currentTarget.dataset.divaJustDragged)return;state.ui=state.ui||{};state.ui.divaStartupQuote=null;state.ui.globalDivaPanelOpen=!state.ui.globalDivaPanelOpen;render();});
       document.querySelector("[data-global-diva-close-panel]")?.addEventListener("click",()=>{state.ui.globalDivaPanelOpen=false;render();});
             document.querySelector("[data-global-diva-personality]")?.addEventListener("change",(event)=>{updateDivaBotPreference("globalPersonality",event.target.value);state.ui.globalDivaPanelOpen=true;render();showToast(`Diva Bot ora è ${event.target.options[event.target.selectedIndex].text.toLowerCase()}.`);});
     }

@@ -1,4 +1,4 @@
-> Build documentata: v148.36-manico-nativo
+> Build documentata: v148.37-frase-avvio
 
 # Firebase e Login — Barbell Diva
 
@@ -15,8 +15,8 @@ La configurazione è centralizzata in `app-config-v144.js`, che espone
 
 | Chiave | Valore |
 |--------|--------|
-| `build` | `v148.36-manico-nativo` |
-| `cache` | `atlas-app-v14836-manico-nativo` |
+| `build` | `v148.37-frase-avvio` |
+| `cache` | `atlas-app-v14837-frase-avvio` |
 | `backupAutomaticLimit` | `5` |
 | `firebase.projectId` | `barbell-diva` |
 | `firebase.authDomain` | `barbell-diva.firebaseapp.com` |
