@@ -1,4 +1,4 @@
-/* v148.37 — Diva Bot saluta all'avvio con una frase motivazionale.
+/* v148.38 — Diva Bot saluta all'avvio con una frase motivazionale.
    La frase del giorno e' una DIVA_QUOTES (quelle vere di Barbell Diva):
    la bolla della Diva flottante parte con lei e la lascia al primo
    movimento (cambio schermata o apertura del pannello). */

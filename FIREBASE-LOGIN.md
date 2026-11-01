@@ -1,4 +1,4 @@
-> Build documentata: v148.37-frase-avvio
+> Build documentata: v148.38-fix-checkin-peso
 
 # Firebase e Login — Barbell Diva
 
@@ -15,8 +15,8 @@ La configurazione è centralizzata in `app-config-v144.js`, che espone
 
 | Chiave | Valore |
 |--------|--------|
-| `build` | `v148.37-frase-avvio` |
-| `cache` | `atlas-app-v14837-frase-avvio` |
+| `build` | `v148.38-fix-checkin-peso` |
+| `cache` | `atlas-app-v14838-fix-checkin-peso` |
 | `backupAutomaticLimit` | `5` |
 | `firebase.projectId` | `barbell-diva` |
 | `firebase.authDomain` | `barbell-diva.firebaseapp.com` |

@@ -4774,7 +4774,10 @@ const INTENSITA_OD_BUILD = "2026-10-09-riparazione-contenuto-workbook";
     }
 
     function backupSummary(snapshot = state) {
-      const checkinHistory = Array.isArray(snapshot.quiz?.history) ? snapshot.quiz.history.length : Array.isArray(snapshot.quiz?.checkinHistory) ? snapshot.quiz.checkinHistory.length : 0;
+      // v148.38-fix-checkin-peso · il nome canonico delle voci e' questionnaireHistory
+      // (quello che scrive il check-in); i due nomi storici restano letti come
+      // riserva per compatibilita' con vecchi snapshot.
+      const checkinHistory = Array.isArray(snapshot.quiz?.questionnaireHistory) ? snapshot.quiz.questionnaireHistory.length : Array.isArray(snapshot.quiz?.history) ? snapshot.quiz.history.length : Array.isArray(snapshot.quiz?.checkinHistory) ? snapshot.quiz.checkinHistory.length : 0;
       return {
         workouts:(snapshot.training?.sessions || []).length,
         programs:(snapshot.programs || []).length,
@@ -15015,7 +15018,14 @@ function sanitizeForFirestore(value) {
         saveQuiz.addEventListener("click", () => {
           const assigned=document.querySelector("[data-assigned-questionnaire]");
           state.quiz.questionnaireHistory=Array.isArray(state.quiz.questionnaireHistory)?state.quiz.questionnaireHistory:[];
-          if(assigned) state.quiz.questionnaireHistory.push({id:newEntityId("checkin"),questionnaireId:assigned.dataset.assignedQuestionnaire,createdAt:new Date().toISOString(),answers:clone(state.quiz.questionnaireAnswers||{}),wellness:{energy:state.quiz.energy,sleep:state.quiz.sleep,doms:state.quiz.doms,stress:state.quiz.stress,hunger:state.quiz.hunger}});
+          if(assigned) state.quiz.questionnaireHistory.push({id:newEntityId("checkin"),questionnaireId:assigned.dataset.assignedQuestionnaire,createdAt:new Date().toISOString(),date:todayInput(),answers:clone(state.quiz.questionnaireAnswers||{}),wellness:{energy:state.quiz.energy,sleep:state.quiz.sleep,doms:state.quiz.doms,stress:state.quiz.stress,hunger:state.quiz.hunger}});
+          // v148.38-fix-checkin-peso · il "Peso di oggi" arriva anche in
+          // metrics.weight (prima: zero scrittori nel file). Slot unico: l'ultimo
+          // check-in del giorno fa fede. Lettore unico di metrics.weight: la
+          // timbratura del peso sulle sedute salvate (saveSession): le statistiche
+          // peso leggono le sedute, quindi da ora mostrano il peso vero.
+          const checkinWeight=String(state.quiz.questionnaireAnswers.weight??"").trim();
+          if(assigned && checkinWeight) state.metrics.weight=checkinWeight;
           saveState();
           const p = decisionPriority();
           showToast(`Questionario e check-in salvati: ${p.level} - ${p.label}`);
