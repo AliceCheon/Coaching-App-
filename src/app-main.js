@@ -15024,8 +15024,14 @@ function sanitizeForFirestore(value) {
           // check-in del giorno fa fede. Lettore unico di metrics.weight: la
           // timbratura del peso sulle sedute salvate (saveSession): le statistiche
           // peso leggono le sedute, quindi da ora mostrano il peso vero.
-          const checkinWeight=String(state.quiz.questionnaireAnswers.weight??"").trim();
-          if(assigned && checkinWeight) state.metrics.weight=checkinWeight;
+          // Revisione 02/11 (da Alice): (1) questionnaireAnswers puo' mancare ->
+          // guardia ||{} (prima: TypeError PRIMA di saveState, voce solo in
+          // memoria e toast mai comparso); (2) solo il questionario di default
+          // "questionnaire-weekly-checkin" (la voce "Peso di oggi") tocca il peso:
+          // un questionario assegnato con una risposta omonima non lo sovrascrive;
+          // (3) virgola -> punto, "72,5" non si perde in 72.
+          const checkinWeight=String((state.quiz.questionnaireAnswers||{}).weight??"").trim().replace(",",".");
+          if(assigned && assigned.dataset.assignedQuestionnaire==="questionnaire-weekly-checkin" && checkinWeight) state.metrics.weight=checkinWeight;
           saveState();
           const p = decisionPriority();
           showToast(`Questionario e check-in salvati: ${p.level} - ${p.label}`);
@@ -15593,7 +15599,8 @@ function sanitizeForFirestore(value) {
         status: "completed",
         completedAt: new Date().toISOString(),
         total: Math.round(total * 100) / 100,
-        weight: state.metrics.weight,
+        // revisione 02/11: peso timbrato con la virgola normalizzata a punto
+        weight: state.metrics.weight == null ? state.metrics.weight : String(state.metrics.weight).trim().replace(",", "."),
         exercises
       };
       const journalSaved = await persistWorkoutSessionDurably(savedSession);

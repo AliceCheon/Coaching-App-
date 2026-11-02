@@ -162,4 +162,44 @@ assert.equal(after.lastWeight, "73.1", "il secondo check-in porta le risposte nu
 assert.equal(after.metricsWeight, "73.1", "a parita' di giorno vince l'ultimo peso registrato");
 assert.equal(after.checkinsSummary, 3, "il contatore backup segue le voci vere");
 
-console.log(JSON.stringify({ ok: true, fix: "v148.38-fix-checkin-peso", perimetro: "peso+data+contatore" }));
+// 7) REGRESSIONE crash: questionnaireAnswers NON definito -> nessun TypeError,
+//    la voce viene comunque salvata, metrics.weight intatto.
+const crash = vm.runInContext(`(() => {
+  const before = (state.quiz.questionnaireHistory || []).length;
+  state.quiz.questionnaireAnswers = undefined;
+  document.__quizSection = { dataset: { assignedQuestionnaire: "questionnaire-weekly-checkin" } };
+  delete document["el:saveQuiz"];
+  const btn = document.getElementById("saveQuiz");
+  bindScreen();
+  let err = null;
+  try { btn.click(); } catch (e) { err = String((e && e.message) || e); }
+  return { err, added: (state.quiz.questionnaireHistory || []).length - before, weightAfter: state.metrics.weight };
+})()`, context);
+assert.equal(crash.err, null, "nessun TypeError quando questionnaireAnswers non e' definito");
+assert.equal(crash.added, 1, "senza oggetto risposte la voce viene comunque salvata");
+assert.equal(crash.weightAfter, "73.1", "senza oggetto risposte il peso registrato non viene toccato");
+
+// 8) Peso con la virgola: "72,5" arriva a metrics.weight come "72.5".
+const comma = vm.runInContext(`(() => {
+  state.quiz.questionnaireAnswers = { weight: "72,5" };
+  delete document["el:saveQuiz"];
+  const btn = document.getElementById("saveQuiz");
+  bindScreen();
+  try { btn.click(); } catch (e) {}
+  return { w: state.metrics.weight };
+})()`, context);
+assert.equal(comma.w, "72.5", "il peso con la virgola viene normalizzato al punto prima di salvare");
+
+// 9) Questionario NON di default: una risposta omonima "weight" NON tocca il peso.
+const notDefault = vm.runInContext(`(() => {
+  document.__quizSection = { dataset: { assignedQuestionnaire: "questionnaire-coach-custom" } };
+  state.quiz.questionnaireAnswers = { weight: "99.9" };
+  delete document["el:saveQuiz"];
+  const btn = document.getElementById("saveQuiz");
+  bindScreen();
+  try { btn.click(); } catch (e) {}
+  return { w: state.metrics.weight };
+})()`, context);
+assert.equal(notDefault.w, "72.5", "solo il questionario di default aggiorna metrics.weight");
+
+console.log(JSON.stringify({ ok: true, fix: "v148.38-fix-checkin-peso", perimetro: "peso+data+contatore+guardia-crash+virgola+gate-default" }));

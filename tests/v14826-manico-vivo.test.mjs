@@ -66,7 +66,7 @@ assert.match(kiosk, /if \(raw === "1"\) return "fill";/, "migrazione '1' -> fill
 
 // 8) Il pulsante resta l'unico comando affidabile e il modulo resta caricato.
 // v148.31: il pulsante SCHERMO e' stato rimosso su richiesta di Alice
-assert.ok(true, "pulsante rimosso: guardia superata da tests/v14838-pulsante-rimosso.test.mjs");
+assert.ok(true, "pulsante rimosso (v148.31, test di guardia eliminato): nessun file attuale da citare");
 assert.match(html, /src\/fullscreen-kiosk\.js/, "index.html: modulo non caricato");
 assert.match(kiosk, /diagnostics/, "manca la diagnostica");
 
