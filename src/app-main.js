@@ -3334,6 +3334,89 @@ const INTENSITA_OD_BUILD = "2026-10-09-riparazione-contenuto-workbook";
       return { valid: !errors.length, value: programs, errors, warnings };
     }
 
+    // --- Importa un programma da B (bdB_atleti/{uid}) come BOZZA ---------------
+    // Legge SOLO la zona di B (programmi + schede + esercizi sciolti), rimonta il
+    // programma con TUTTI i campi così come sono (serie, ripetizioni, rec, TUT,
+    // note, progressioni settimana per settimana, superserie, tecniche…) e lo
+    // crea in A con programRepository.createProgram: così passa dalla stessa
+    // porta dei programmi nuovi e la sync lo salva come gli altri.
+    // Non tocca il programma attivo e non scrive niente in B.
+    async function importProgramFromB() {
+      const say = (text) => window.alert(text);
+      if (!dbService || !cloudUser) { say("Prima accedi con Google (serve la sync attiva), poi riprova."); return; }
+      const root = dbService.collection("bdB_atleti").doc(cloudUser.uid);
+      let docs;
+      try {
+        const [prog, sch, ese] = await Promise.all(["programmi", "schede", "esercizi"].map((name) => withTimeout(root.collection(name).get(), 40000)));
+        const rows = (snap) => { const out = []; snap.forEach((d) => out.push({ id: d.id, data: d.data() || {} })); return out; };
+        docs = { programmi: rows(prog), schede: rows(sch), esercizi: rows(ese) };
+      } catch (error) { say(`Non riesco a leggere i dati di B: ${String(error?.code || "")} ${String(error?.message || error).slice(0, 200)}`); return; }
+      const pidOf = (d) => String(d.programId || d.program?.id || d.programMeta?.id || "");
+      const deletedB = new Set(docs.programmi.filter((d) => d.data.eliminato === true || String(d.data.eliminato || "").trim()).map((d) => pidOf(d.data)));
+      const metas = new Map();
+      docs.programmi.forEach((d) => {
+        const pid = pidOf(d.data);
+        const meta = d.data.programMeta || (d.data.program && typeof d.data.program === "object" ? d.data.program : null);
+        if (!pid || !meta || deletedB.has(pid)) return;
+        const prev = metas.get(pid);
+        if (!prev || String(meta.updatedAt || "") > String(prev.updatedAt || "") || (d.data.programMeta && !prev.__v2)) metas.set(pid, { ...clone(meta), __v2: !!d.data.programMeta });
+      });
+      if (!metas.size) { say("In B non ho trovato programmi."); return; }
+      const clean = (t) => String(t || "").replace(/_/g, " ").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+      const list = Array.from(metas.entries());
+      const guess = list.findIndex(([, m]) => /volume/.test(clean(m.name)) && /dicembre/.test(clean(m.name)));
+      const menu = list.map(([, m], i) => `${i + 1}) ${String(m.name || "(senza nome)").replace(/_/g, " ")}`).join("\n");
+      const answer = window.prompt(`Quale programma di B vuoi copiare in A come BOZZA?\n\n${menu}\n\nScrivi il numero:`, guess >= 0 ? String(guess + 1) : "");
+      if (answer == null) return;
+      const picked = list[Number(answer) - 1];
+      if (!picked) { say("Numero non valido: non ho importato niente."); return; }
+      const [pidB, metaB] = picked;
+      const already = (state.programs || []).find((p) => !p.deletedAt && p.importedFromB?.programId === pidB);
+      if (already && !window.confirm(`"${already.name}" è già stato importato da B. Vuoi crearne un'altra copia in bozza?`)) return;
+      // Schede attive del programma (niente archiviate, niente schede tolte in B).
+      const sheets = [];
+      docs.schede.forEach((d) => {
+        const v = d.data;
+        if (!v.sheet || v.kind === "archived" || String(d.id).startsWith("program-v2-archived-") || String(v.toltoDalProgramma || "").trim()) return;
+        const pid = String(v.programId || "") || (String(d.id).startsWith("program-v2-sheet-") ? decodeURIComponent(String(d.id).slice(17).split("__")[0]) : "");
+        if (pid !== pidB) return;
+        sheets.push({ ...clone(v.sheet), __sid: String(v.sheetId || v.sheet.id || "") });
+      });
+      // Schede troppo grandi: gli esercizi stanno in documenti separati.
+      sheets.forEach((sheet) => {
+        if (!sheet.exercisesSplit) return;
+        const sid = sheet.id || sheet.__sid;
+        sheet.exercises = docs.esercizi.concat(docs.schede)
+          .filter((d) => d.data.exercise && String(d.data.programId || "") === pidB && String(d.data.sheetId || "") === String(sid) && d.data.kind !== "archived")
+          .map((d) => clone(d.data.exercise))
+          .sort((a, b) => Number(a.order || 0) - Number(b.order || 0));
+        delete sheet.exercisesSplit;
+      });
+      sheets.forEach((sheet) => { delete sheet.__sid; delete sheet.documento; });
+      sheets.sort((a, b) => Number(a.order || 0) - Number(b.order || 0));
+      if (!sheets.length) { say(`Il programma "${metaB.name}" in B non ha schede: non ho importato niente.`); return; }
+      // Id delle schede: se uno esiste già in A lo rinnovo, così non si confonde con le schede del programma attivo.
+      const usedSheetIds = new Set((state.programs || []).flatMap((p) => (p.sheets || []).map((s) => String(s.id))));
+      sheets.forEach((sheet) => { if (!sheet.id || usedSheetIds.has(String(sheet.id))) sheet.id = newEntityId("sheet"); usedSheetIds.add(String(sheet.id)); });
+      const now = new Date().toISOString();
+      const { __v2, docId, sheets: _ignored, archivedSheets: _arch, eliminato, eliminatoIl, eliminatoDa, ...meta } = metaB;
+      const program = { ...meta, id: newEntityId("program"), name: String(metaB.name || "Programma da B").replace(/_/g, " ").trim(), status: "draft", active: false, createdAt: now, deletedAt: "", sheets, importedFromB: { programId: pidB, at: now } };
+      const exerciseCount = sheets.reduce((n, s) => n + (s.exercises || []).filter((e) => !e.deletedAt).length, 0);
+      if (!window.confirm(`Creo in A il programma "${program.name}" come BOZZA:\n${sheets.length} schede, ${exerciseCount} esercizi, tutti i dati così come sono in B.\n\nIl programma attivo NON viene toccato. Procedo?`)) return;
+      const result = programRepository.createProgram(program, { immediate: true });
+      if (!result?.ok) { say(`Importazione non riuscita: ${(result?.errors || []).map((e) => e.message || e.code).join("; ").slice(0, 300) || "motivo non riportato"}`); return; }
+      say(`Fatto: "${program.name}" è in Programmi come Bozza (${sheets.length} schede, ${exerciseCount} esercizi). Quando vuoi, lo rendi attivo tu.`);
+      try { render(); } catch (error) { /* il ridisegno arriva comunque al prossimo cambio schermata */ }
+    }
+    document.addEventListener("click", (event) => {
+      const button = event.target?.closest?.("[data-import-da-b]");
+      if (!button) return;
+      event.preventDefault();
+      if (button.dataset.busy === "1") return;
+      button.dataset.busy = "1";
+      importProgramFromB().finally(() => { delete button.dataset.busy; });
+    });
+
     function newEntityId(kind) {
       if (globalThis.crypto?.randomUUID) return `${kind}-${globalThis.crypto.randomUUID()}`;
       return stableId(kind, Date.now(), Math.random(), (state?.programs || []).length);
@@ -9120,7 +9203,7 @@ function sanitizeForFirestore(value) {
       const parent = route === "program" ? "programs" : route === "questionnaire" ? "questionnaires" : route;
       return `<div class="coach-studio-shell unified-main-navigation">
         <main class="coach-studio-main">
-          <header class="coach-studio-topbar"><div class="coach-studio-breadcrumb"><strong>Allenamento</strong><span>/</span><strong>${escapeHtml(coachStudioTitle(route))}</strong></div><div class="coach-studio-top-actions">${route==="programs"?`<button class="gold-button" type="button" data-program-action="new">+ Programma</button>`:""}</div><nav class="coach-studio-workspace-nav" aria-label="Strumenti Allenamento">${COACH_STUDIO_NAV.map(([key,,label])=>`<button type="button" class="${parent===key?"active":""}" data-coach-studio-route="${key}">${escapeHtml(label)}</button>`).join("")}</nav></header>
+          <header class="coach-studio-topbar"><div class="coach-studio-breadcrumb"><strong>Allenamento</strong><span>/</span><strong>${escapeHtml(coachStudioTitle(route))}</strong></div><div class="coach-studio-top-actions">${route==="programs"?`<button class="ghost-button" type="button" data-import-da-b>⇩ Importa da B</button><button class="gold-button" type="button" data-program-action="new">+ Programma</button>`:""}</div><nav class="coach-studio-workspace-nav" aria-label="Strumenti Allenamento">${COACH_STUDIO_NAV.map(([key,,label])=>`<button type="button" class="${parent===key?"active":""}" data-coach-studio-route="${key}">${escapeHtml(label)}</button>`).join("")}</nav></header>
           ${content}
         </main>
       </div>`;
